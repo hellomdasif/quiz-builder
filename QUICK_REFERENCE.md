@@ -61,6 +61,23 @@ python3 kbc.py \
   --output final_quiz.png
 ```
 
+### 11. Custom Quiz (No Number) - General Knowledge
+```bash
+python3 kbc.py \
+  --show-number false \
+  --show-number-bg false \
+  --question "What is the capital of France?" \
+  --options 1 2 3 4 \
+  --answer 2
+```
+
+### 12. Hide Number But Keep Background
+```bash
+python3 kbc.py \
+  --show-number false \
+  --question "Who painted the Mona Lisa?"
+```
+
 ## Quick Settings Reference
 
 | What to Change | Argument | Values |
@@ -71,6 +88,8 @@ python3 kbc.py \
 | Options | `--options` | 4 numbers |
 | Correct answer | `--answer` | One number |
 | Output file | `--output` | File path |
+| **Show/hide number** | `--show-number` | **true/false** |
+| **Show/hide number bg** | `--show-number-bg` | **true/false** |
 | Background blur | `--bg-blur` | 0-10 |
 | Number visibility | `--number-opacity` | 0-255 |
 | Remove black | `--remove-black` | true/false |

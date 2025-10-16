@@ -1,0 +1,14 @@
+{
+  "show_number": false,
+  "show_number_bg": false,
+  "question": "What is the capital of France?",
+  "options": [1, 2, 3, 4],
+  "answer": 2,
+  "background": "/Users/asif/Downloads/images.jpeg",
+  "remove_black": true,
+  "bg_blur": 4,
+  "bg_brightness": 0.75,
+  "question_font_size": 42,
+  "option_font_size": 48,
+  "output": "general_knowledge_quiz.png"
+}

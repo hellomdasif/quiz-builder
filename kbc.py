@@ -44,6 +44,7 @@ GRADIENT_COLOR = (0, 0, 50)      # RGB color for gradient overlay (dark blue for
 GRADIENT_OPACITY = 100           # Gradient overlay opacity (0-255)
 
 # Number settings (top of image)
+SHOW_NUMBER = True               # Show/hide the hidden number (set False for non-number quizzes)
 NUMBER_FONT_SIZE = 160           # Font size for hidden number
 NUMBER_X_POSITION = 672          # Horizontal position (672 = center of 1344px width, adjust to move left/right)
 NUMBER_Y_POSITION = 10           # Vertical position of number
@@ -51,6 +52,7 @@ NUMBER_OPACITY = 18              # Opacity of number (0-255, lower = harder to s
 NUMBER_COLOR = (255, 255, 255)   # RGB color for number (white)
 
 # Background image settings for number area
+SHOW_NUMBER_BG = True            # Show/hide the number background image (set False for clean top)
 USE_BG_IMAGE = True              # Use bg.png instead of dot pattern
 BG_Y_POSITION = 20               # Vertical position of background from top (controls spacing from top)
 BG_WIDTH = 800                   # Fixed width of background (0 = auto-fit to number width)
@@ -282,7 +284,7 @@ def generate_quiz():
             print("Error: Could not load fonts!")
             return
 
-    # 1. Draw number with background image
+    # 1. Draw number with background image (only if SHOW_NUMBER or SHOW_NUMBER_BG is True)
     number_text = str(hidden_number)
 
     # Get text dimensions
@@ -290,8 +292,8 @@ def generate_quiz():
     text_width = bbox[2] - bbox[0]
     text_height = bbox[3] - bbox[1]
 
-    # Use background image or keep template background
-    if USE_BG_IMAGE and os.path.exists(BG_IMAGE_PATH):
+    # Draw number background if enabled
+    if SHOW_NUMBER_BG and USE_BG_IMAGE and os.path.exists(BG_IMAGE_PATH):
         # Load background image
         bg_img = Image.open(BG_IMAGE_PATH)
 
@@ -340,15 +342,16 @@ def generate_quiz():
         number_x = NUMBER_X_POSITION - (text_width // 2)
         number_y = NUMBER_Y_POSITION
 
-    # Draw semi-transparent number
-    number_layer = Image.new('RGBA', (1344, 768), (0, 0, 0, 0))
-    number_draw = ImageDraw.Draw(number_layer)
-    number_draw.text((number_x, number_y), number_text,
-                     fill=(*NUMBER_COLOR, NUMBER_OPACITY), font=number_font)
+    # Draw semi-transparent number (only if SHOW_NUMBER is True)
+    if SHOW_NUMBER:
+        number_layer = Image.new('RGBA', (1344, 768), (0, 0, 0, 0))
+        number_draw = ImageDraw.Draw(number_layer)
+        number_draw.text((number_x, number_y), number_text,
+                         fill=(*NUMBER_COLOR, NUMBER_OPACITY), font=number_font)
 
-    # Composite onto main image
-    img = Image.alpha_composite(img.convert('RGBA'), number_layer).convert('RGB')
-    draw = ImageDraw.Draw(img)
+        # Composite onto main image
+        img = Image.alpha_composite(img.convert('RGBA'), number_layer).convert('RGB')
+        draw = ImageDraw.Draw(img)
 
     # 2. Draw question text with configurable color and opacity
     bbox = draw.textbbox((0, 0), QUESTION_TEXT, font=question_font)
@@ -481,6 +484,7 @@ Examples:
     parser.add_argument('--gradient-opacity', type=int, help='Gradient opacity (0-255)')
 
     # Number settings
+    parser.add_argument('--show-number', type=lambda x: x.lower() == 'true', help='Show/hide the hidden number (true/false)')
     parser.add_argument('--number-font-size', type=int, help='Hidden number font size')
     parser.add_argument('--number-x', type=int, help='Number horizontal position')
     parser.add_argument('--number-y', type=int, help='Number vertical position')
@@ -488,6 +492,7 @@ Examples:
     parser.add_argument('--number-color', nargs=3, type=int, help='Number RGB color (R G B)')
 
     # Number background settings
+    parser.add_argument('--show-number-bg', type=lambda x: x.lower() == 'true', help='Show/hide the number background image (true/false)')
     parser.add_argument('--use-bg-image', type=lambda x: x.lower() == 'true', help='Use background image for number area (true/false)')
     parser.add_argument('--bg-y-position', type=int, help='Background Y position from top')
     parser.add_argument('--bg-width', type=int, help='Background width')
@@ -539,9 +544,9 @@ def apply_arguments(args):
     global BG_BRIGHTNESS, BG_CONTRAST, BG_SATURATION
     global USE_VIGNETTE, VIGNETTE_STRENGTH
     global USE_GRADIENT_OVERLAY, GRADIENT_COLOR, GRADIENT_OPACITY
-    global NUMBER_FONT_SIZE, NUMBER_X_POSITION, NUMBER_Y_POSITION
+    global SHOW_NUMBER, NUMBER_FONT_SIZE, NUMBER_X_POSITION, NUMBER_Y_POSITION
     global NUMBER_OPACITY, NUMBER_COLOR
-    global USE_BG_IMAGE, BG_Y_POSITION, BG_WIDTH, BG_HEIGHT, BG_CORNER_RADIUS
+    global SHOW_NUMBER_BG, USE_BG_IMAGE, BG_Y_POSITION, BG_WIDTH, BG_HEIGHT, BG_CORNER_RADIUS
     global NUMBER_TOP_MARGIN, NUMBER_LEFT_MARGIN
     global QUESTION_FONT_SIZE, QUESTION_LEFT_SPACING, QUESTION_Y_CENTER
     global QUESTION_OPACITY, QUESTION_COLOR, QUESTION_SHADOW_COLOR
@@ -599,6 +604,7 @@ def apply_arguments(args):
     if args.gradient_opacity is not None: GRADIENT_OPACITY = args.gradient_opacity
 
     # Number settings
+    if args.show_number is not None: SHOW_NUMBER = args.show_number
     if args.number_font_size: NUMBER_FONT_SIZE = args.number_font_size
     if args.number_x is not None: NUMBER_X_POSITION = args.number_x
     if args.number_y is not None: NUMBER_Y_POSITION = args.number_y
@@ -606,6 +612,7 @@ def apply_arguments(args):
     if args.number_color: NUMBER_COLOR = tuple(args.number_color)
 
     # Number background settings
+    if args.show_number_bg is not None: SHOW_NUMBER_BG = args.show_number_bg
     if args.use_bg_image is not None: USE_BG_IMAGE = args.use_bg_image
     if args.bg_y_position is not None: BG_Y_POSITION = args.bg_y_position
     if args.bg_width is not None: BG_WIDTH = args.bg_width

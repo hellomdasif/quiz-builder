@@ -8,6 +8,7 @@ A professional Python tool to generate KBC (Kaun Banega Crorepati) style quiz im
 - **Professional Effects**: Background blur, vignette, gradients, and color adjustments
 - **Template Transparency**: Remove black colors from templates to show custom backgrounds
 - **Random or Custom Questions**: Auto-generate or specify your own quiz data
+- **Flexible Number Display**: Show/hide the hidden number and background for custom quiz types
 - **Flexible Positioning**: Adjust text, boxes, and elements anywhere on the image
 - **Multiple Background Options**: Use images, solid colors, or template defaults
 
@@ -105,6 +106,7 @@ python3 kbc.py --help
 
 | Argument | Type | Description | Default | Example |
 |----------|------|-------------|---------|---------|
+| `--show-number` | Boolean | Show/hide the hidden number | `true` | `--show-number false` |
 | `--number-font-size` | Integer | Font size for hidden number | `160` | `--number-font-size 180` |
 | `--number-x` | Integer | Horizontal position | `672` | `--number-x 700` |
 | `--number-y` | Integer | Vertical position | `10` | `--number-y 20` |
@@ -115,6 +117,7 @@ python3 kbc.py --help
 
 | Argument | Type | Description | Default | Example |
 |----------|------|-------------|---------|---------|
+| `--show-number-bg` | Boolean | Show/hide number background image | `true` | `--show-number-bg false` |
 | `--use-bg-image` | Boolean | Use background image for number | `true` | `--use-bg-image false` |
 | `--bg-y-position` | Integer | Background Y position from top | `20` | `--bg-y-position 30` |
 | `--bg-width` | Integer | Background width (0=auto) | `800` | `--bg-width 900` |
@@ -237,6 +240,58 @@ python3 kbc.py \
   --remove-black true \
   --number-opacity 20
 ```
+
+## Custom Quiz Types (Non-Number Quizzes)
+
+You can now create custom quiz types that don't involve number guessing! Perfect for general knowledge, trivia, or any other question format.
+
+### Use Cases:
+- General knowledge quizzes
+- Trivia questions
+- Educational content
+- Any non-number-based quiz format
+
+### Hide Both Number and Background (Clean Look)
+```bash
+python3 kbc.py \
+  --show-number false \
+  --show-number-bg false \
+  --question "What is the capital of France?" \
+  --options 1 2 3 4
+```
+**Note:** When hiding the number, options can be any integers (they represent A, B, C, D).
+
+### Hide Only the Number (Keep Background)
+```bash
+python3 kbc.py \
+  --show-number false \
+  --show-number-bg true \
+  --question "Who painted the Mona Lisa?" \
+  --options 1 2 3 4
+```
+
+### Hide Only the Background (Show Number)
+```bash
+python3 kbc.py \
+  --show-number true \
+  --show-number-bg false \
+  --number-opacity 30
+```
+
+### Complete Custom Quiz Example (General Knowledge)
+```bash
+python3 kbc.py \
+  --show-number false \
+  --show-number-bg false \
+  --question "Which planet is known as the Red Planet?" \
+  --options 1 2 3 4 \
+  --answer 3 \
+  --background space.jpg \
+  --remove-black true \
+  --output mars_quiz.png
+```
+
+**Pro Tip:** When using `--show-number false`, the options are just placeholders. You can use 1, 2, 3, 4 or any numbers since they won't be displayed - only the option labels (A, B, C, D) matter!
 
 ## Using JSON Configuration File
 
