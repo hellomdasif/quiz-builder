@@ -1,0 +1,17 @@
+{
+  "question": "CAN YOU GUESS THE HIDDEN NUMBER?",
+  "options": [123456, 234567, 345678, 456789],
+  "answer": 345678,
+  "background": "/Users/asif/Downloads/images.jpeg",
+  "bg_blur": 5,
+  "bg_brightness": 0.8,
+  "bg_contrast": 1.3,
+  "bg_saturation": 0.9,
+  "remove_black": true,
+  "black_threshold": 35,
+  "number_opacity": 25,
+  "vignette_strength": 0.6,
+  "question_font_size": 40,
+  "option_font_size": 48,
+  "output": "custom_quiz.png"
+}
