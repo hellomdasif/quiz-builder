@@ -64,12 +64,12 @@ BG_CORNER_RADIUS = 15            # Corner radius for rounded corners (0 = no rou
 
 # Number position INSIDE the background (relative to background)
 NUMBER_TOP_MARGIN = 10           # Space from top of background to number
-NUMBER_LEFT_MARGIN = 0           # Space from left edge (0 = centered)
-
-# Question settings
+NUMBER_LEFT_MARGIN = 0           # Space from left edge (0 = centered)70# Question settings
 QUESTION_FONT_SIZE = 38          # Font size for question
-QUESTION_LEFT_SPACING = 360      # Question text padding from left
-QUESTION_OPACITY = 255           # Opacity (0-255)
+QUESTION_LEFT_SPACING = 360      # Question text padding from left (DO NOT CHANGE - controls where text starts)
+QUESTION_MAX_WIDTH = 700         # Maximum width for question text before wrapping (adjust this for text wrapping)
+QUESTION_CENTER_ALIGN = False    # True = center align multi-line text, False = left align
+QUESTION_OPACITY = 255           # Opacity (0-2550
 QUESTION_COLOR = (255, 255, 255) # RGB color (white)
 QUESTION_SHADOW_COLOR = (0, 0, 0) # Shadow color (black)
 
@@ -124,6 +124,51 @@ def detect_hindi(text):
         if '\u0900' <= char <= '\u097F':
             return True
     return False
+
+
+def wrap_text(text, font, max_width):
+    """
+    Wrap text to fit within max_width, returns list of lines with balanced distribution.
+    Respects word boundaries - never breaks words in the middle (works for Hindi and English).
+    """
+    # Split by spaces to preserve complete words (including Hindi words)
+    words = text.split()
+
+    # First, check if the entire text fits in one line
+    full_text_bbox = font.getbbox(text)
+    full_text_width = full_text_bbox[2] - full_text_bbox[0]
+
+    if full_text_width <= max_width:
+        return [text]
+
+    lines = []
+    current_line = []
+
+    for word in words:
+        # Test if adding this word exceeds max width
+        test_line = ' '.join(current_line + [word])
+        bbox = font.getbbox(test_line)
+        text_width = bbox[2] - bbox[0]
+
+        if text_width <= max_width:
+            # Word fits, add it to current line
+            current_line.append(word)
+        else:
+            # Word doesn't fit
+            if current_line:
+                # Save current line and start new line with this word
+                lines.append(' '.join(current_line))
+                current_line = [word]
+            else:
+                # Single word is too long for max_width, add it anyway (don't break the word)
+                lines.append(word)
+                current_line = []
+
+    # Add the last line
+    if current_line:
+        lines.append(' '.join(current_line))
+
+    return lines
 
 
 def get_font_for_text(text, base_font_path, hindi_font_path, size):
@@ -391,24 +436,50 @@ def generate_quiz():
         img = Image.alpha_composite(img.convert('RGBA'), number_layer).convert('RGB')
         draw = ImageDraw.Draw(img)
 
-    # 2. Draw question text with configurable color and opacity
-    bbox = draw.textbbox((0, 0), QUESTION_TEXT, font=question_font)
-    text_width = bbox[2] - bbox[0]
-    text_height = bbox[3] - bbox[1]
+    # 2. Draw question text with configurable color and opacity (with automatic line wrapping)
+    # Use QUESTION_MAX_WIDTH for text wrapping
+    max_question_width = QUESTION_MAX_WIDTH
 
-    text_x = QUESTION_LEFT_SPACING
-    text_y = QUESTION_Y_CENTER - text_height // 2
+    # Wrap text into multiple lines if needed
+    question_lines = wrap_text(QUESTION_TEXT, question_font, max_question_width)
+
+    # Calculate total height of all lines
+    line_heights = []
+    line_widths = []
+    for line in question_lines:
+        bbox = draw.textbbox((0, 0), line, font=question_font)
+        line_heights.append(bbox[3] - bbox[1])
+        line_widths.append(bbox[2] - bbox[0])
+
+    line_spacing = 15  # Space between lines (increased for better readability)
+    total_text_height = sum(line_heights) + (len(question_lines) - 1) * line_spacing
+
+    # Start position (centered vertically)
+    start_y = QUESTION_Y_CENTER - total_text_height // 2
 
     # Create layer for question with opacity
     question_layer = Image.new('RGBA', (1344, 768), (0, 0, 0, 0))
     question_draw = ImageDraw.Draw(question_layer)
 
-    # Draw shadow
-    question_draw.text((text_x + 2, text_y + 2), QUESTION_TEXT,
-                      fill=(*QUESTION_SHADOW_COLOR, QUESTION_OPACITY), font=question_font)
-    # Draw main text
-    question_draw.text((text_x, text_y), QUESTION_TEXT,
-                      fill=(*QUESTION_COLOR, QUESTION_OPACITY), font=question_font)
+    # Draw each line (centered or left-aligned based on configuration)
+    current_y = start_y
+    for i, line in enumerate(question_lines):
+        # Calculate X position based on alignment setting
+        if QUESTION_CENTER_ALIGN:
+            # Center each line horizontally
+            text_x = (1344 - line_widths[i]) // 2
+        else:
+            # Left-align from QUESTION_LEFT_SPACING
+            text_x = QUESTION_LEFT_SPACING
+
+        # Draw shadow
+        question_draw.text((text_x + 2, current_y + 2), line,
+                          fill=(*QUESTION_SHADOW_COLOR, QUESTION_OPACITY), font=question_font)
+        # Draw main text
+        question_draw.text((text_x, current_y), line,
+                          fill=(*QUESTION_COLOR, QUESTION_OPACITY), font=question_font)
+
+        current_y += line_heights[i] + line_spacing
 
     img = Image.alpha_composite(img.convert('RGBA'), question_layer).convert('RGB')
     draw = ImageDraw.Draw(img)
@@ -543,6 +614,8 @@ Examples:
     parser.add_argument('--question-font-size', type=int, help='Question font size')
     parser.add_argument('--question-x', type=int, help='Question left spacing')
     parser.add_argument('--question-y', type=int, help='Question Y center position')
+    parser.add_argument('--question-max-width', type=int, help='Maximum width for question text before wrapping')
+    parser.add_argument('--question-center', type=lambda x: x.lower() == 'true', help='Center align multi-line questions (true/false)')
     parser.add_argument('--question-opacity', type=int, help='Question opacity (0-255)')
     parser.add_argument('--question-color', nargs=3, type=int, help='Question RGB color (R G B)')
     parser.add_argument('--question-shadow-color', nargs=3, type=int, help='Question shadow RGB color (R G B)')
@@ -586,7 +659,7 @@ def apply_arguments(args):
     global NUMBER_OPACITY, NUMBER_COLOR
     global SHOW_NUMBER_BG, USE_BG_IMAGE, BG_Y_POSITION, BG_WIDTH, BG_HEIGHT, BG_CORNER_RADIUS
     global NUMBER_TOP_MARGIN, NUMBER_LEFT_MARGIN
-    global QUESTION_FONT_SIZE, QUESTION_LEFT_SPACING, QUESTION_Y_CENTER
+    global QUESTION_FONT_SIZE, QUESTION_LEFT_SPACING, QUESTION_Y_CENTER, QUESTION_CENTER_ALIGN, QUESTION_MAX_WIDTH
     global QUESTION_OPACITY, QUESTION_COLOR, QUESTION_SHADOW_COLOR
     global OPTION_FONT_SIZE, OPTION_AC_LEFT_SPACING, OPTION_BD_RIGHT_SPACING
     global OPTION_OPACITY, OPTION_COLOR, OPTION_SHADOW_COLOR
@@ -663,6 +736,8 @@ def apply_arguments(args):
     if args.question_font_size: QUESTION_FONT_SIZE = args.question_font_size
     if args.question_x is not None: QUESTION_LEFT_SPACING = args.question_x
     if args.question_y is not None: QUESTION_Y_CENTER = args.question_y
+    if args.question_max_width is not None: QUESTION_MAX_WIDTH = args.question_max_width
+    if args.question_center is not None: QUESTION_CENTER_ALIGN = args.question_center
     if args.question_opacity is not None: QUESTION_OPACITY = args.question_opacity
     if args.question_color: QUESTION_COLOR = tuple(args.question_color)
     if args.question_shadow_color: QUESTION_SHADOW_COLOR = tuple(args.question_shadow_color)
