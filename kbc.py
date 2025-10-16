@@ -74,7 +74,9 @@ QUESTION_COLOR = (255, 255, 255) # RGB color (white)
 QUESTION_SHADOW_COLOR = (0, 0, 0) # Shadow color (black)
 
 # Option settings
-OPTION_FONT_SIZE = 45            # Font size for options
+OPTION_FONT_SIZE = 45            # Font size for options (will auto-reduce if text too long)
+OPTION_MIN_FONT_SIZE = 28        # Minimum font size for options (don't go below this)
+OPTION_MAX_WIDTH = 340           # Maximum width for option text before wrapping/reducing font
 OPTION_AC_LEFT_SPACING = 200     # Options A & C padding from left edge
 OPTION_BD_RIGHT_SPACING = 230    # Options B & D padding from right edge
 OPTION_OPACITY = 255             # Opacity (0-255)
@@ -484,7 +486,7 @@ def generate_quiz():
     img = Image.alpha_composite(img.convert('RGBA'), question_layer).convert('RGB')
     draw = ImageDraw.Draw(img)
 
-    # 3. Draw options
+    # 3. Draw options with auto font-size reduction and text wrapping
     option_boxes = [
         (*OPTION_A_BOX, 'A'),
         (*OPTION_B_BOX, 'B'),
@@ -494,31 +496,61 @@ def generate_quiz():
 
     for i, (x1, y1, x2, y2, label) in enumerate(option_boxes):
         option_text = f"{label}: {options[i]}"
-
-        # Calculate dimensions
         box_height = y2 - y1
-        bbox = draw.textbbox((0, 0), option_text, font=option_font)
-        text_width = bbox[2] - bbox[0]
-        text_height = bbox[3] - bbox[1]
+        box_width = x2 - x1
+
+        # Auto-adjust font size if text is too long
+        current_font_size = OPTION_FONT_SIZE
+        current_option_font = option_font
+
+        # Try reducing font size until text fits within OPTION_MAX_WIDTH or reach minimum
+        while current_font_size >= OPTION_MIN_FONT_SIZE:
+            current_option_font = get_font_for_text(option_text, FONT_PATH, HINDI_FONT_PATH, current_font_size)
+            bbox = current_option_font.getbbox(option_text)
+            text_width = bbox[2] - bbox[0]
+
+            if text_width <= OPTION_MAX_WIDTH:
+                break
+            current_font_size -= 2
+
+        # Wrap text if still too long after font reduction
+        option_lines = wrap_text(option_text, current_option_font, OPTION_MAX_WIDTH)
+
+        # Calculate total height of all lines
+        line_heights = []
+        line_widths = []
+        for line in option_lines:
+            bbox = current_option_font.getbbox(line)
+            line_heights.append(bbox[3] - bbox[1])
+            line_widths.append(bbox[2] - bbox[0])
+
+        line_spacing = 5  # Smaller spacing for options
+        total_text_height = sum(line_heights) + (len(option_lines) - 1) * line_spacing
 
         # Position based on left or right option
         if label in ['A', 'C']:
-            final_x = x1 + OPTION_AC_LEFT_SPACING
+            start_x = x1 + OPTION_AC_LEFT_SPACING
         else:  # B or D
-            final_x = x2 - text_width - OPTION_BD_RIGHT_SPACING
+            start_x = x2 - OPTION_MAX_WIDTH - OPTION_BD_RIGHT_SPACING
 
-        final_y = y1 + (box_height - text_height) // 2
+        # Center vertically in the box
+        start_y = y1 + (box_height - total_text_height) // 2
 
         # Create layer for option with opacity
         option_layer = Image.new('RGBA', (1344, 768), (0, 0, 0, 0))
         option_draw = ImageDraw.Draw(option_layer)
 
-        # Draw shadow
-        option_draw.text((final_x + 2, final_y + 2), option_text,
-                        fill=(*OPTION_SHADOW_COLOR, OPTION_OPACITY), font=option_font)
-        # Draw main text
-        option_draw.text((final_x, final_y), option_text,
-                        fill=(*OPTION_COLOR, OPTION_OPACITY), font=option_font)
+        # Draw each line
+        current_y = start_y
+        for j, line in enumerate(option_lines):
+            # Draw shadow
+            option_draw.text((start_x + 2, current_y + 2), line,
+                            fill=(*OPTION_SHADOW_COLOR, OPTION_OPACITY), font=current_option_font)
+            # Draw main text
+            option_draw.text((start_x, current_y), line,
+                            fill=(*OPTION_COLOR, OPTION_OPACITY), font=current_option_font)
+
+            current_y += line_heights[j] + line_spacing
 
         img = Image.alpha_composite(img.convert('RGBA'), option_layer).convert('RGB')
         draw = ImageDraw.Draw(img)
@@ -622,6 +654,8 @@ Examples:
 
     # Option settings
     parser.add_argument('--option-font-size', type=int, help='Option font size')
+    parser.add_argument('--option-min-font-size', type=int, help='Minimum option font size')
+    parser.add_argument('--option-max-width', type=int, help='Maximum width for option text')
     parser.add_argument('--option-ac-spacing', type=int, help='Options A & C left spacing')
     parser.add_argument('--option-bd-spacing', type=int, help='Options B & D right spacing')
     parser.add_argument('--option-opacity', type=int, help='Option opacity (0-255)')
@@ -661,7 +695,7 @@ def apply_arguments(args):
     global NUMBER_TOP_MARGIN, NUMBER_LEFT_MARGIN
     global QUESTION_FONT_SIZE, QUESTION_LEFT_SPACING, QUESTION_Y_CENTER, QUESTION_CENTER_ALIGN, QUESTION_MAX_WIDTH
     global QUESTION_OPACITY, QUESTION_COLOR, QUESTION_SHADOW_COLOR
-    global OPTION_FONT_SIZE, OPTION_AC_LEFT_SPACING, OPTION_BD_RIGHT_SPACING
+    global OPTION_FONT_SIZE, OPTION_MIN_FONT_SIZE, OPTION_MAX_WIDTH, OPTION_AC_LEFT_SPACING, OPTION_BD_RIGHT_SPACING
     global OPTION_OPACITY, OPTION_COLOR, OPTION_SHADOW_COLOR
     global OPTION_A_BOX, OPTION_B_BOX, OPTION_C_BOX, OPTION_D_BOX
     global QUESTION_TEXT, USE_RANDOM_NUMBER, MIN_NUMBER, MAX_NUMBER
@@ -744,6 +778,8 @@ def apply_arguments(args):
 
     # Option settings
     if args.option_font_size: OPTION_FONT_SIZE = args.option_font_size
+    if args.option_min_font_size is not None: OPTION_MIN_FONT_SIZE = args.option_min_font_size
+    if args.option_max_width is not None: OPTION_MAX_WIDTH = args.option_max_width
     if args.option_ac_spacing is not None: OPTION_AC_LEFT_SPACING = args.option_ac_spacing
     if args.option_bd_spacing is not None: OPTION_BD_RIGHT_SPACING = args.option_bd_spacing
     if args.option_opacity is not None: OPTION_OPACITY = args.option_opacity
