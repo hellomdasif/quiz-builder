@@ -17,13 +17,16 @@ import json
 
 # Paths
 TEMPLATE_PATH = "template.png"
-BG_IMAGE_PATH = "k.png"         # Background image for number area
+BG_IMAGE_PATH = ""         # Background image for number area (leave empty to not use)
 OUTPUT_PATH = "kbc_quiz_final.png"
 FONT_PATH = "/Users/asif/Downloads/DejaVu_Sans/DejaVuSans-Bold.ttf"
+HINDI_FONT_PATH = "Noto_Sans_Devanagari/static/NotoSansDevanagari-Bold.ttf"  # Hindi/Devanagari font
+EMOJI_FONT_PATH = "Noto_Color_Emoji/NotoColorEmoji-Regular.ttf"  # Emoji support
+AUTO_DETECT_LANGUAGE = True  # Automatically detect and use appropriate font for Hindi text
 
 # Full background settings
 USE_FULL_BACKGROUND = True       # Use custom background for entire image
-FULL_BG_PATH = "/Users/asif/Downloads/images.jpeg"  # Path to full background image
+FULL_BG_PATH = "background.jpg"  # Path to full background image
 FULL_BG_OPACITY = 255            # Opacity of full background (0-255, 255 = fully opaque)
 FULL_BG_BLUR = 3                 # Blur amount for background (0 = no blur, 3-5 = professional subtle blur)
 REMOVE_BLACK_FROM_TEMPLATE = True  # Remove black color from template (makes template transparent where black exists)
@@ -52,8 +55,8 @@ NUMBER_OPACITY = 18              # Opacity of number (0-255, lower = harder to s
 NUMBER_COLOR = (255, 255, 255)   # RGB color for number (white)
 
 # Background image settings for number area
-SHOW_NUMBER_BG = True            # Show/hide the number background image (set False for clean top)
-USE_BG_IMAGE = True              # Use bg.png instead of dot pattern
+SHOW_NUMBER_BG = False           # Show/hide the number background image (set False for clean top)
+USE_BG_IMAGE = False             # Use bg.png instead of dot pattern
 BG_Y_POSITION = 20               # Vertical position of background from top (controls spacing from top)
 BG_WIDTH = 800                   # Fixed width of background (0 = auto-fit to number width)
 BG_HEIGHT = 200                  # Fixed height of background (0 = auto-fit to number height)
@@ -100,16 +103,41 @@ MIN_NUMBER = 100000
 MAX_NUMBER = 999999
 
 # Custom quiz data (used when USE_RANDOM_NUMBER = False)
-CUSTOM_ANSWER = 864921           # The correct answer
-CUSTOM_OPTION_A = 864921         # Option A
-CUSTOM_OPTION_B = 842620         # Option B
-CUSTOM_OPTION_C = 190177         # Option C
-CUSTOM_OPTION_D = 817946         # Option D
+CUSTOM_ANSWER = "864921"         # The correct answer (can be number or text)
+CUSTOM_OPTION_A = "864921"       # Option A (can be number or text)
+CUSTOM_OPTION_B = "842620"       # Option B (can be number or text)
+CUSTOM_OPTION_C = "190177"       # Option C (can be number or text)
+CUSTOM_OPTION_D = "817946"       # Option D (can be number or text)
 # Note: One of the custom options must match CUSTOM_ANSWER
 
 # ============================================================
 # END CONFIGURATION
 # ============================================================
+
+
+def detect_hindi(text):
+    """Detect if text contains Hindi/Devanagari characters"""
+    if not text:
+        return False
+    # Devanagari Unicode range: U+0900 to U+097F
+    for char in text:
+        if '\u0900' <= char <= '\u097F':
+            return True
+    return False
+
+
+def get_font_for_text(text, base_font_path, hindi_font_path, size):
+    """Load appropriate font based on text content"""
+    if AUTO_DETECT_LANGUAGE and detect_hindi(text):
+        # Use Hindi font for Devanagari text
+        try:
+            return ImageFont.truetype(hindi_font_path, size)
+        except Exception as e:
+            print(f"Warning: Could not load Hindi font, falling back to default: {e}")
+            return ImageFont.truetype(base_font_path, size)
+    else:
+        # Use default font for English text
+        return ImageFont.truetype(base_font_path, size)
 
 
 def add_rounded_corners(im, radius):
@@ -268,11 +296,21 @@ def generate_quiz():
         hidden_number = CUSTOM_ANSWER
         options = [CUSTOM_OPTION_A, CUSTOM_OPTION_B, CUSTOM_OPTION_C, CUSTOM_OPTION_D]
 
-    # Load fonts
+    # Load fonts with Hindi support
     try:
+        # For numbers, use default font (numbers are same in English and Hindi)
         number_font = ImageFont.truetype(FONT_PATH, NUMBER_FONT_SIZE)
-        question_font = ImageFont.truetype(FONT_PATH, QUESTION_FONT_SIZE)
-        option_font = ImageFont.truetype(FONT_PATH, OPTION_FONT_SIZE)
+
+        # For question text, detect language and use appropriate font
+        question_font = get_font_for_text(QUESTION_TEXT, FONT_PATH, HINDI_FONT_PATH, QUESTION_FONT_SIZE)
+
+        # For options, detect if any contain Hindi text
+        options_text = str(options)
+        option_font = get_font_for_text(options_text, FONT_PATH, HINDI_FONT_PATH, OPTION_FONT_SIZE)
+
+        print(f"✓ Fonts loaded successfully")
+        if detect_hindi(QUESTION_TEXT):
+            print(f"  Hindi text detected in question - using Noto Sans Devanagari font")
     except Exception as e:
         print(f"Font loading failed: {e}")
         print("Trying system fonts...")
@@ -458,8 +496,8 @@ Examples:
 
     # Quiz content
     parser.add_argument('--question', '-q', type=str, help='Question text')
-    parser.add_argument('--options', nargs=4, type=int, help='Four option numbers (space-separated)')
-    parser.add_argument('--answer', '-a', type=int, help='Correct answer (must match one option)')
+    parser.add_argument('--options', nargs=4, type=str, help='Four options (space-separated, can be numbers or text)')
+    parser.add_argument('--answer', '-a', type=str, help='Correct answer (must match one option)')
     parser.add_argument('--random', action='store_true', help='Generate random number and options')
     parser.add_argument('--min-number', type=int, help='Minimum random number')
     parser.add_argument('--max-number', type=int, help='Maximum random number')
